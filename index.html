@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>暴脹擾動與功率譜 Inflation Perturbations</title>
+<style>
+:root{--bg:#0b1020;--card:#141b31;--card2:#1a2340;--ink:#e8ecf8;--mut:#9aa7c7;--acc:#ffb454;--acc2:#6fd3e7;--line:#2a3560}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#1d2a52 0,var(--bg) 55%);color:var(--ink);font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.55}
+header{padding:28px 18px 6px;max-width:1060px;margin:auto}
+h1{margin:0;font-size:clamp(24px,5vw,38px);letter-spacing:.02em}
+h1 .en{display:block;font-size:clamp(13px,2.6vw,17px);color:var(--acc);font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin-top:4px}
+.sub{color:var(--mut);max-width:760px;margin:10px 0 0}
+main{max-width:1060px;margin:auto;padding:16px 18px 8px;display:grid;gap:16px}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.grid{display:grid;gap:16px}
+@media(min-width:820px){.grid{grid-template-columns:340px 1fr}}
+label{display:block;font-size:14px;color:var(--mut);margin:14px 0 4px}
+label b{color:var(--ink);float:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+select{width:100%;padding:10px;border-radius:10px;background:#0e1530;color:var(--ink);border:1px solid var(--line);font-size:15px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button{background:#0e1530;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer}
+button:hover,button.on{border-color:var(--acc);color:var(--acc)}
+canvas{width:100%;height:auto;display:block;background:#0a0f22;border:1px solid var(--line);border-radius:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:14px}
+.stat{background:#0e1530;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat .k{font-size:12px;color:var(--mut)}
+.stat .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat .v small{font-size:12px;color:var(--mut);font-weight:400}
+.note{color:var(--mut);font-size:13.5px}
+.eq{font-family:Georgia,"Times New Roman",serif;font-style:italic;background:#0e1530;border:1px solid var(--line);border-radius:10px;padding:10px 14px;overflow-x:auto;white-space:nowrap}
+footer{max-width:1060px;margin:auto;padding:10px 18px 34px;color:var(--mut);font-size:13px}
+.warn{color:var(--acc)}
+</style>
+</head>
+<body>
+<header>
+<h1>暴脹擾動與功率譜<span class="en">Inflation Perturbations &amp; Primordial Spectrum</span></h1>
+<p class="sub">先數值積分慢滾背景（slow-roll background），再對每個波數 k 積分 Mukhanov–Sasaki 模式方程，得到原初曲率功率譜 𝒫<sub>ℛ</sub>(k)，並讀出譜指數 n<sub>s</sub> 與張量標量比 r。教學模型：單場暴脹、M<sub>Pl</sub>=1 單位。</p>
+</header>
+<main>
+<div class="grid">
+<section class="card" aria-label="控制面板">
+<h2 style="margin-top:0">暴脹子位勢與參數</h2>
+<label for="model">位勢模型 V(φ)</label>
+<select id="model">
+<option value="quad">二次型 V = ½ m²φ²</option>
+<option value="quartic">四次型 V = ¼ λφ⁴</option>
+<option value="staro" selected>Starobinsky 平台型 V = V₀(1−e<sup>−√(2/3)φ</sup>)²</option>
+</select>
+<label for="phi">樞紐穿越時場值 φ<sub>*</sub>（M<sub>Pl</sub>）<b id="phiVal"></b></label>
+<input type="range" id="phi" min="3" max="26" step="0.1" value="5.5">
+<label for="logAs">功率譜振幅 log₁₀ A<sub>s</sub>（歸一化）<b id="logAsVal"></b></label>
+<input type="range" id="logAs" min="-10" max="-8" step="0.05" value="-8.68">
+<label for="kmode">模式追蹤 k/k<sub>*</sub>（右下圖）<b id="kmodeVal"></b></label>
+<input type="range" id="kmode" min="-1.3" max="1.3" step="0.05" value="0">
+<div class="btns">
+<button data-preset="staro">Starobinsky 預設</button>
+<button data-preset="quad">二次型預設</button>
+<button data-preset="quartic">四次型預設</button>
+</div>
+<p class="note">背景以 RK4 對 e-fold 數 N 向前積分（射擊法調整起始 φ，使 N=8 時 φ=φ<sub>*</sub>，該時刻即樞紐模式 k<sub>*</sub> 穿越視界）。每個模式自 k/(aH)=60（Bunch–Davies 真空）積分至視界外凍結。振幅以 A<sub>s</sub> 歸一化（位勢整體尺度為示意），形狀與 n<sub>s</sub> 則由積分決定。</p>
+<p class="note warn" id="warn"></p>
+</section>
+<section class="card" aria-label="功率譜圖">
+<h2 style="margin-top:0">原初功率譜 𝒫<sub>ℛ</sub>(k)（對數–對數）</h2>
+<canvas id="spec" width="720" height="420"></canvas>
+<div class="stats" id="stats"></div>
+</section>
+</div>
+<section class="card" aria-label="模式演化">
+<h2 style="margin-top:0">單一模式凍結過程 |ℛ<sub>k</sub>|（相對樞紐振幅）</h2>
+<canvas id="mode" width="1000" height="340"></canvas>
+<p class="note">模式在視界內振盪（振幅隨 a 衰減），穿越視界（k=aH，虛線）後曲率擾動 ℛ 凍結為常數——這正是 CMB 溫度擾動的種子。縱軸為相對量（示意歸一化）。</p>
+<div class="eq">ℛ″<sub>N</sub> + [(1−ε<sub>H</sub>) + 2 dln z/dN] ℛ′<sub>N</sub> + (k/aH)² ℛ = 0，　z = a φ̇/H，　𝒫<sub>ℛ</sub>(k) = k³|ℛ<sub>k</sub>|²/(2π²)</div>
+<p class="note">慢滾近似（教學模型）：ε<sub>V</sub>=½(V′/V)²、η<sub>V</sub>=V″/V、n<sub>s</sub>≈1−6ε<sub>V</sub>+2η<sub>V</sub>、r≈16ε<sub>V</sub>。上方統計同時列出由數值功率譜斜率讀出的 n<sub>s</sub>，兩者應接近（差異為高階慢滾修正）。觀測參考值（約）：n<sub>s</sub>≈0.965、r&lt;0.04。</p>
+</section>
+</main>
+<footer>
+<p>免責聲明：本頁為非營利教育用途之教學模型／示意模擬，採單場慢滾近似與振幅歸一化，不代表任何觀測資料分析或研究結論。數值結果僅供理解暴脹擾動物理概念。</p>
+</footer>
+<script>
+"use strict";
+/* ---------- 物理核心 ---------- */
+var N_PIVOT=8, N_MAX=16;
+function potential(model,phi){
+  if(model==="quad") return {V:0.5*phi*phi, Vp:phi, Vpp:1};
+  if(model==="quartic") return {V:0.25*Math.pow(phi,4), Vp:Math.pow(phi,3), Vpp:3*phi*phi};
+  var a=Math.sqrt(2/3), e=Math.exp(-a*phi); /* staro */
+  return {V:Math.pow(1-e,2), Vp:2*(1-e)*a*e, Vpp:2*a*a*e*(2*e-1)};
+}
+function slowRoll(model,phi){
+  var p=potential(model,phi), eps=0.5*Math.pow(p.Vp/p.V,2), eta=p.Vpp/p.V;
+  return {eps:eps, eta:eta, ns:1-6*eps+2*eta, r:16*eps};
+}
+function bgDeriv(model,phi,pi){
+  var p=potential(model,phi), eps=pi*pi/2;
+  return [pi, -(3-eps)*pi - 3*p.Vp*(1-pi*pi/6)/p.V];
+}
+function background(model,phiInit,nMax){
+  nMax=(nMax==null?N_MAX:nMax);
+  var dN=0.02, phi=phiInit, pi=-potential(model,phiInit).Vp/potential(model,phiInit).V, N=0, arr=[];
+  while(N<=nMax+1e-9){
+    var p=potential(model,phi), H=Math.sqrt((p.V/3)/(1-pi*pi/6)), d=bgDeriv(model,phi,pi);
+    arr.push({N:N,phi:phi,pi:pi,H:H,dlnz:1+d[1]/pi,epsH:pi*pi/2});
+    var k1=bgDeriv(model,phi,pi),
+        k2=bgDeriv(model,phi+dN/2*k1[0],pi+dN/2*k1[1]),
+        k3=bgDeriv(model,phi+dN/2*k2[0],pi+dN/2*k2[1]),
+        k4=bgDeriv(model,phi+dN*k3[0],pi+dN*k3[1]);
+    phi+=dN/6*(k1[0]+2*k2[0]+2*k3[0]+k4[0]);
+    pi +=dN/6*(k1[1]+2*k2[1]+2*k3[1]+k4[1]);
+    N+=dN;
+    if(pi*pi/2>=0.99) break; /* 暴脹結束 */
+  }
+  return arr;
+}
+function interp(arr,N,key){ /* 背景陣列為均勻 N 格點，O(1) 索引 */
+  if(N<=arr[0].N) return arr[0][key];
+  if(N>=arr[arr.length-1].N) return arr[arr.length-1][key];
+  var dN=arr[1].N-arr[0].N, lo=Math.floor(N/dN);
+  if(lo>=arr.length-1) lo=arr.length-2;
+  var t=(N-arr[lo].N)/dN;
+  return arr[lo][key]*(1-t)+arr[lo+1][key]*t;
+}
+function shootBackground(model,phiStar){
+  var lo=phiStar, hi=phiStar+20, mid, arr, i;
+  for(i=0;i<26;i++){
+    mid=(lo+hi)/2; arr=background(model,mid,N_PIVOT);
+    if(interp(arr,N_PIVOT,"phi")<phiStar) lo=mid; else hi=mid;
+  }
+  return background(model,(lo+hi)/2,N_MAX);
+}
+/* 積分單一模式；回傳 {P:未歸一化功率, track:[[N,|R|],...], nCross} */
+function modePower(arr,kRel,wantTrack){
+  var Hstar=interp(arr,N_PIVOT,"H"), k=kRel*Math.exp(N_PIVOT)*Hstar;
+  var nEndBg=arr[arr.length-1].N;
+  function ratio(N){ return k/(Math.exp(N)*interp(arr,N,"H")); }
+  var N=0,Nstart=0,Nend=nEndBg;
+  while(N<nEndBg){ if(ratio(N)<=60){Nstart=N;break;} N+=0.01; }
+  N=Nstart;
+  while(N<nEndBg){ if(ratio(N)<=0.005){Nend=N;break;} N+=0.01; }
+  var z=Math.exp(Nstart)*interp(arr,Nstart,"pi");
+  var Rr=1/(z*Math.sqrt(2*k)), Ri=0;                 /* Bunch–Davies */
+  var dlnz0=interp(arr,Nstart,"dlnz"), r0=ratio(Nstart);
+  var Pr=Rr*(-dlnz0), Pi=Rr*(-r0);                  /* dR/dN 初值 */
+  function der(N,Rr,Ri,Pr,Pi){
+    var eps=interp(arr,N,"epsH"), rr=ratio(N), c=(1-eps)+2*interp(arr,N,"dlnz");
+    return [Pr,Pi,-c*Pr-rr*rr*Rr,-c*Pi-rr*rr*Ri];
+  }
+  var track=[], nCross=null, step=0;
+  N=Nstart;
+  while(N<Nend-1e-12){
+    var rr=ratio(N);
+    if(nCross===null && rr<=1) nCross=N;
+    if(wantTrack && (step%6===0)) track.push([N,Math.hypot(Rr,Ri)]);
+    var h=Math.min(0.02,0.2/Math.max(rr,1),Nend-N);
+    var k1=der(N,Rr,Ri,Pr,Pi),
+        k2=der(N+h/2,Rr+h/2*k1[0],Ri+h/2*k1[1],Pr+h/2*k1[2],Pi+h/2*k1[3]),
+        k3=der(N+h/2,Rr+h/2*k2[0],Ri+h/2*k2[1],Pr+h/2*k2[2],Pi+h/2*k2[3]),
+        k4=der(N+h,Rr+h*k3[0],Ri+h*k3[1],Pr+h*k3[2],Pi+h*k3[3]);
+    Rr+=h/6*(k1[0]+2*k2[0]+2*k3[0]+k4[0]); Ri+=h/6*(k1[1]+2*k2[1]+2*k3[1]+k4[1]);
+    Pr+=h/6*(k1[2]+2*k2[2]+2*k3[2]+k4[2]); Pi+=h/6*(k1[3]+2*k2[3]+2*k3[3]+k4[3]);
+    N+=h; step++;
+  }
+  if(wantTrack) track.push([N,Math.hypot(Rr,Ri)]);
+  return {P:Math.pow(k,3)/(2*Math.PI*Math.PI)*(Rr*Rr+Ri*Ri), track:track, nCross:nCross, nStart:Nstart, nEnd:Nend};
+}
+function spectrum(model,phiStar,logAs){
+  var arr=shootBackground(model,phiStar);
+  var sr=slowRoll(model,phiStar);
+  var ks=[],i,kRel;
+  for(i=0;i<=28;i++){ kRel=Math.pow(10,-1.3+2.6*i/28); ks.push(kRel); }
+  var raw=ks.map(function(k){return modePower(arr,k,false).P;});
+  var pPivot=modePower(arr,1,false).P;
+  var As=Math.pow(10,logAs), scale=As/pPivot;
+  var pts=ks.map(function(k,i){return {k:k,P:raw[i]*scale};});
+  /* n_s 由 k=0.5 與 2 的數值斜率 */
+  var pLo=modePower(arr,0.5,false).P, pHi=modePower(arr,2,false).P;
+  var nsNum=1+(Math.log(pHi)-Math.log(pLo))/Math.log(4);
+  /* 樞紐後剩餘 e-fold 數（慢滾積分近似，示意） */
+  var nRem=0, phi=phiStar, dphi=0.005, guard=0;
+  while(guard++<20000){
+    var p=potential(model,phi), e=0.5*Math.pow(p.Vp/p.V,2);
+    if(e>=1||phi<=0.01) break;
+    nRem+=Math.abs(p.V/p.Vp)*dphi; phi-=dphi;
+  }
+  return {arr:arr,sr:sr,pts:pts,nsNum:nsNum,As:As,nRem:nRem,ended:arr[arr.length-1].N<N_MAX-0.05};
+}
+/* ---------- UI ---------- */
+var state={model:"staro",phi:5.5,logAs:-8.68,kmode:1,result:null,track:null};
+function $(id){return document.getElementById(id);}
+function fmt(x,d){return x.toFixed(d==null?4:d);}
+function drawSpec(){
+  var cv=$("spec"); if(!cv||!cv.getContext) return;
+  var ctx=cv.getContext("2d"); if(!ctx) return;
+  var W=cv.width,H=cv.height,pad={l:64,r:16,t:16,b:44};
+  ctx.clearRect(0,0,W,H);
+  var pts=state.result.pts;
+  var xs=pts.map(function(p){return Math.log10(p.k);});
+  var ys=pts.map(function(p){return Math.log10(p.P);});
+  var x0=Math.min.apply(null,xs),x1=Math.max.apply(null,xs);
+  var y0=Math.min.apply(null,ys),y1=Math.max.apply(null,ys);
+  var ym=(y0+y1)/2, yr=Math.max(0.12,(y1-y0)/2*1.25); y0=ym-yr; y1=ym+yr;
+  function X(x){return pad.l+(x-x0)/(x1-x0)*(W-pad.l-pad.r);}
+  function Y(y){return H-pad.b-(y-y0)/(y1-y0)*(H-pad.t-pad.b);}
+  ctx.strokeStyle="#2a3560";ctx.fillStyle="#9aa7c7";ctx.font="12px system-ui";ctx.lineWidth=1;
+  var gx,gy;
+  for(gx=-1;gx<=1;gx+=0.5){ctx.beginPath();ctx.moveTo(X(gx),pad.t);ctx.lineTo(X(gx),H-pad.b);ctx.stroke();
+    ctx.fillText("10"+(gx===0?"⁰":gx<0?"⁻"+Math.abs(gx):"⁺"+gx),X(gx)-10,H-pad.b+18);}
+  for(gy=0;gy<=4;gy++){var yv=y0+(y1-y0)*gy/4;ctx.beginPath();ctx.moveTo(pad.l,Y(yv));ctx.lineTo(W-pad.r,Y(yv));ctx.stroke();
+    ctx.fillText(yv.toFixed(2),8,Y(yv)+4);}
+  ctx.fillText("k / k*",W/2-14,H-6);
+  ctx.save();ctx.translate(16,H/2);ctx.rotate(-Math.PI/2);ctx.fillText("log₁₀ 𝒫ℛ(k)",-34,0);ctx.restore();
+  /* 完全尺度不變參考線 */
+  ctx.strokeStyle="#5a6a9a";ctx.setLineDash([5,5]);ctx.beginPath();
+  ctx.moveTo(X(x0),Y(Math.log10(state.result.As)));ctx.lineTo(X(x1),Y(Math.log10(state.result.As)));ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#9aa7c7";ctx.fillText("n_s=1 參考",X(x1)-74,Y(Math.log10(state.result.As))-6);
+  ctx.strokeStyle="#ffb454";ctx.lineWidth=2.5;ctx.beginPath();
+  pts.forEach(function(p,i){var px=X(Math.log10(p.k)),py=Y(Math.log10(p.P)); i?ctx.lineTo(px,py):ctx.moveTo(px,py);});
+  ctx.stroke();
+  ctx.fillStyle="#6fd3e7";ctx.beginPath();ctx.arc(X(0),Y(Math.log10(state.result.As)),5,0,7);ctx.fill();
+  ctx.fillText("樞紐 k*",X(0)+8,Y(Math.log10(state.result.As))-8);
+}
+function drawMode(){
+  var cv=$("mode"); if(!cv||!cv.getContext) return;
+  var ctx=cv.getContext("2d"); if(!ctx) return;
+  var W=cv.width,H=cv.height,pad={l:56,r:16,t:16,b:40},tr=state.track;
+  ctx.clearRect(0,0,W,H);
+  if(!tr||!tr.track.length) return;
+  var norm=tr.track[tr.track.length-1][1];
+  var x0=tr.track[0][0],x1=tr.track[tr.track.length-1][0];
+  var ymax=0; tr.track.forEach(function(p){ymax=Math.max(ymax,p[1]/norm);});
+  ymax=Math.min(Math.max(ymax*1.1,1.4),8);
+  function X(x){return pad.l+(x-x0)/(x1-x0)*(W-pad.l-pad.r);}
+  function Y(y){return H-pad.b-Math.min(y,ymax)/ymax*(H-pad.t-pad.b);}
+  ctx.strokeStyle="#2a3560";ctx.fillStyle="#9aa7c7";ctx.font="12px system-ui";ctx.lineWidth=1;
+  var g;
+  for(g=0;g<=4;g++){var xv=x0+(x1-x0)*g/4;ctx.beginPath();ctx.moveTo(X(xv),pad.t);ctx.lineTo(X(xv),H-pad.b);ctx.stroke();
+    ctx.fillText(xv.toFixed(1),X(xv)-8,H-pad.b+18);}
+  ctx.fillText("e-fold 數 N",W/2-30,H-6);
+  ctx.save();ctx.translate(16,H/2);ctx.rotate(-Math.PI/2);ctx.fillText("|ℛ_k| / |ℛ_k|凍結",-52,0);ctx.restore();
+  if(tr.nCross!==null){ctx.strokeStyle="#6fd3e7";ctx.setLineDash([5,5]);ctx.beginPath();
+    ctx.moveTo(X(tr.nCross),pad.t);ctx.lineTo(X(tr.nCross),H-pad.b);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle="#6fd3e7";ctx.fillText("視界穿越 k=aH",X(tr.nCross)+6,pad.t+14);}
+  ctx.strokeStyle="#ffb454";ctx.lineWidth=2.5;ctx.beginPath();
+  tr.track.forEach(function(p,i){var px=X(p[0]),py=Y(p[1]/norm); i?ctx.lineTo(px,py):ctx.moveTo(px,py);});
+  ctx.stroke();
+}
+function render(){
+  state.result=spectrum(state.model,state.phi,state.logAs);
+  state.track=modePower(state.result.arr,state.kmode,true);
+  var r=state.result,sr=r.sr;
+  $("phiVal").textContent=fmt(state.phi,1);
+  $("logAsVal").textContent=fmt(state.logAs,2)+"（A_s="+r.As.toExponential(2)+"）";
+  $("kmodeVal").textContent=fmt(state.kmode,2);
+  $("warn").textContent=r.ended?"注意：此參數下暴脹在積分窗口內結束（ε_H→1），大 k 端功率譜為近似示意。":"";
+  var cards=[
+    ["ε_V（慢滾）",fmt(sr.eps,5)],["η_V（慢滾）",fmt(sr.eta,5)],
+    ["n_s（1−6ε+2η）",fmt(sr.ns,4)],["n_s（數值斜率）",fmt(r.nsNum,4)],
+    ["r ≈ 16ε",fmt(sr.r,4)],["樞紐後剩餘 N（示意）",fmt(r.nRem,1)+" <small>e-folds</small>"]
+  ];
+  $("stats").innerHTML=cards.map(function(c){
+    return '<div class="stat"><div class="k">'+c[0]+'</div><div class="v">'+c[1]+'</div></div>';
+  }).join("");
+  drawSpec(); drawMode();
+}
+var renderTimer=null;
+function renderSoon(){ if(renderTimer)clearTimeout(renderTimer); renderTimer=setTimeout(render,120); }
+function bind(){
+  $("model").addEventListener("change",function(e){state.model=e.target.value;render();});
+  $("phi").addEventListener("input",function(e){state.phi=parseFloat(e.target.value);renderSoon();});
+  $("logAs").addEventListener("input",function(e){state.logAs=parseFloat(e.target.value);renderSoon();});
+  $("kmode").addEventListener("input",function(e){state.kmode=Math.pow(10,parseFloat(e.target.value));renderSoon();});
+  var presets={staro:{model:"staro",phi:5.5},quad:{model:"quad",phi:15},quartic:{model:"quartic",phi:22}};
+  Array.prototype.forEach.call(document.querySelectorAll("[data-preset]"),function(btn){
+    btn.addEventListener("click",function(){
+      var p=presets[btn.getAttribute("data-preset")];
+      state.model=p.model; state.phi=p.phi;
+      $("model").value=p.model; $("phi").value=p.phi; render();
+    });
+  });
+}
+window.__app={potential:potential,slowRoll:slowRoll,background:background,
+  shootBackground:shootBackground,modePower:modePower,spectrum:spectrum,state:state,render:render};
+bind(); render();
+</script>
+</body>
+</html>
